@@ -29,6 +29,11 @@ public final class StreetPathVertexArrival implements VertexArrival {
   }
 
   @Override
+  public Duration waitingDuration() {
+    return path.waitingDuration();
+  }
+
+  @Override
   public Instant startTime() {
     return path.startTime();
   }

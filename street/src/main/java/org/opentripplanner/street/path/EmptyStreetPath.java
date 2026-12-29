@@ -34,6 +34,11 @@ public enum EmptyStreetPath implements StreetPath {
   }
 
   @Override
+  public Duration waitingDuration() {
+    return Duration.ZERO;
+  }
+
+  @Override
   public Instant startTime() {
     throw new UnsupportedOperationException(NO_SEARCH_MESSAGE);
   }

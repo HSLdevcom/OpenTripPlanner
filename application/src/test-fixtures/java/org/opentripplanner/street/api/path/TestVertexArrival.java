@@ -10,6 +10,7 @@ import org.opentripplanner.street.search.TraverseMode;
 public final class TestVertexArrival implements VertexArrival {
 
   private final Duration duration;
+  private final Duration waitingDuration;
   private final Cost generalizedCost;
   private final double distance;
   private final boolean containsModeCar;
@@ -18,6 +19,7 @@ public final class TestVertexArrival implements VertexArrival {
 
   private TestVertexArrival(Builder builder) {
     this.duration = builder.duration;
+    this.waitingDuration = builder.waitingDuration;
     this.generalizedCost = builder.generalizedCost;
     this.distance = builder.distance;
     this.containsModeCar = builder.containsModeCar;
@@ -54,6 +56,11 @@ public final class TestVertexArrival implements VertexArrival {
   @Override
   public Duration duration() {
     return duration;
+  }
+
+  @Override
+  public Duration waitingDuration() {
+    return waitingDuration;
   }
 
   @Override
@@ -108,6 +115,7 @@ public final class TestVertexArrival implements VertexArrival {
   public static class Builder {
 
     private Duration duration = Duration.ZERO;
+    private Duration waitingDuration = Duration.ZERO;
     private Cost generalizedCost = Cost.ZERO;
     private double distance = 0;
     private boolean containsModeCar = false;
@@ -120,6 +128,12 @@ public final class TestVertexArrival implements VertexArrival {
 
     public Builder withDurationSeconds(int seconds) {
       this.duration = Duration.ofSeconds(seconds);
+      return this;
+    }
+
+    /// The part of the duration spent waiting, like at via locations.
+    public Builder withWaitingSeconds(int seconds) {
+      this.waitingDuration = Duration.ofSeconds(seconds);
       return this;
     }
 

@@ -69,6 +69,11 @@ public final class DefaultStreetPath implements StreetPath {
     return Duration.ofSeconds((millis + 999L) / 1000L);
   }
 
+  @Override
+  public Duration waitingDuration() {
+    return Duration.ZERO;
+  }
+
   /// The start of the path in whole seconds, see [State#getTime()].
   @Override
   public Instant startTime() {

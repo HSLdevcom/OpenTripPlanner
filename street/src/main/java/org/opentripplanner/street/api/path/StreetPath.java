@@ -41,6 +41,11 @@ public interface StreetPath {
   /// made of parts, see [#concat(VertexArrival...)], this includes any waiting between the parts.
   Duration duration();
 
+  /// The time spent waiting between the parts of the path, like at via locations, see
+  /// [#concat(VertexArrival...)]. It is included in the [#duration()]. A path found by a single
+  /// street search has no waiting.
+  Duration waitingDuration();
+
   /// The time the path starts, in whole seconds.
   Instant startTime();
 

@@ -106,6 +106,11 @@ public final class StraightLineStreetPath implements StreetPath {
   }
 
   @Override
+  public Duration waitingDuration() {
+    return Duration.ZERO;
+  }
+
+  @Override
   public Instant startTime() {
     return startTime;
   }

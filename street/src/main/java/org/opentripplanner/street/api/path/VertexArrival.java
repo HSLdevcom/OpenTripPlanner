@@ -42,6 +42,9 @@ public interface VertexArrival {
   /// up to whole seconds.
   Duration duration();
 
+  /// The time spent waiting on the way to the vertex, see [StreetPath#waitingDuration()].
+  Duration waitingDuration();
+
   /// The time the path starts, in whole seconds.
   Instant startTime();
 
