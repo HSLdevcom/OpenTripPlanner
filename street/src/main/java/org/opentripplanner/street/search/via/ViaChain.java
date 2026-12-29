@@ -98,7 +98,9 @@ public final class ViaChain {
     return numberOfPartsSearched < parts.length;
   }
 
-  /// Search the next part. If it can't be found, the parts after it can't be searched either.
+  /// Search the next part. If it can't be found, the parts after it can't be searched either. A part
+  /// which is too long for the duration left, even in a straight line at the maximum speed of its
+  /// mode, is not searched at all.
   ///
   /// @return the part, or empty if it can't be found within the duration or the timeout left
   public Optional<StreetPath> searchNext() {
@@ -107,7 +109,11 @@ public final class ViaChain {
     }
     int i = request.arriveBy() ? parts.length - 1 - numberOfPartsSearched : numberOfPartsSearched;
     var timeoutLeft = timeoutLeft();
-    if (!durationLeft.isPositive() || !timeoutLeft.isPositive()) {
+    if (
+      !durationLeft.isPositive() ||
+      !timeoutLeft.isPositive() ||
+      minimumTravelSeconds(i) >= durationLeft.toSeconds()
+    ) {
       numberOfPartsSearched = parts.length;
       return Optional.empty();
     }
@@ -159,10 +165,16 @@ public final class ViaChain {
   public double minimumTravelSeconds() {
     double seconds = 0;
     for (int i = 0; i < parts.length; i++) {
-      double distance = shortestDistance(locations.get(i), locations.get(i + 1));
-      seconds += distance / partSearch.maxSpeed(request, partMode(i));
+      seconds += minimumTravelSeconds(i);
     }
     return seconds;
+  }
+
+  /// The shortest time it could take to travel from location `i` to location `i + 1`, see
+  /// [#minimumTravelSeconds()].
+  private double minimumTravelSeconds(int i) {
+    double distance = shortestDistance(locations.get(i), locations.get(i + 1));
+    return distance / partSearch.maxSpeed(request, partMode(i));
   }
 
   /// The mode of the part from location `i` to location `i + 1`.
