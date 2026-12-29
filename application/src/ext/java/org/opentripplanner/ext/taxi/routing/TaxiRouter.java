@@ -3,6 +3,7 @@ package org.opentripplanner.ext.taxi.routing;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 import org.locationtech.jts.geom.Point;
 import org.opentripplanner.ext.dataoverlay.configuration.DataOverlayParameterBindings;
@@ -13,8 +14,10 @@ import org.opentripplanner.model.plan.Itinerary;
 import org.opentripplanner.model.plan.Leg;
 import org.opentripplanner.model.plan.leg.StreetLeg;
 import org.opentripplanner.place.api.NearbyStop;
+import org.opentripplanner.place.api.ViaNearbyStop;
 import org.opentripplanner.routing.algorithm.raptoradapter.router.street.AccessEgressType;
 import org.opentripplanner.routing.algorithm.raptoradapter.router.street.DirectStreetRouter;
+import org.opentripplanner.routing.algorithm.raptoradapter.router.street.ViaAccessEgressRouter;
 import org.opentripplanner.routing.api.request.RouteRequest;
 import org.opentripplanner.routing.linking.LinkingContext;
 import org.opentripplanner.street.api.search.DirectStreetSearch;
@@ -119,7 +122,9 @@ public class TaxiRouter {
 
   /**
    * Drops access/egress candidates whose logical endpoints (the request origin/destination and the
-   * stop) are not covered by a common taxi provider.
+   * stop) are not covered by a common taxi provider. For a {@link ViaNearbyStop}, the taxi is only
+   * used between the origin/destination and the via location next to it, so that via location is
+   * used instead of the stop.
    */
   public Collection<NearbyStop> filterNearbyStops(
     TransitService transitService,
@@ -131,14 +136,26 @@ public class TaxiRouter {
     var location = type.isAccess() ? request.from() : request.to();
     return siteResolver
       .findCoordinate(location)
-      .map(coordinate -> filterNearbyStops(transitService, nearbyStops, coordinate))
+      .map(coordinate ->
+        filterNearbyStops(
+          transitService,
+          nearbyStops,
+          coordinate,
+          ViaAccessEgressRouter.viaNextToOriginOrDestination(request, type).orElse(null)
+        )
+      )
       .orElse(List.of());
   }
 
+  /**
+   * @param via the via location next to the {@code coordinate}, or null if no via location is
+   *            visited
+   */
   private Collection<NearbyStop> filterNearbyStops(
     TransitService transitService,
     Collection<NearbyStop> nearbyStops,
-    WgsCoordinate coordinate
+    WgsCoordinate coordinate,
+    @Nullable WgsCoordinate via
   ) {
     List<TaxiRoute> routes = taxiRouteIndex.findAllRoutes(coordinate);
     if (routes.isEmpty()) {
@@ -147,11 +164,15 @@ public class TaxiRouter {
 
     List<NearbyStop> result = new ArrayList<>(nearbyStops.size());
     for (NearbyStop nearbyStop : nearbyStops) {
-      Point stopPoint = GeometryUtils.getGeometryFactory().createPoint(
-        transitService.getStopLocation(nearbyStop.stopId()).getCoordinate().asJtsCoordinate()
+      var endpoint =
+        nearbyStop instanceof ViaNearbyStop
+          ? Objects.requireNonNull(via)
+          : transitService.getStopLocation(nearbyStop.stopId()).getCoordinate();
+      Point endpointPoint = GeometryUtils.getGeometryFactory().createPoint(
+        endpoint.asJtsCoordinate()
       );
       for (TaxiRoute route : routes) {
-        if (taxiRouteIndex.getPreparedGeometry(route).contains(stopPoint)) {
+        if (taxiRouteIndex.getPreparedGeometry(route).contains(endpointPoint)) {
           result.add(nearbyStop);
           break;
         }
@@ -163,8 +184,9 @@ public class TaxiRouter {
   /**
    * Decorates the {@link TraverseMode#CAR} leg among an access or egress leg chain with taxi route
    * information, looking up the route using the given logical {@code pickup} and {@code dropoff}
-   * coordinates (the request origin/destination and the stop), rather than the leg's own local
-   * coordinates, which may differ slightly when the access/egress path is a walk-drive-walk chain.
+   * coordinates (the request origin/destination and the stop, or the via location next to the
+   * origin/destination), rather than the leg's own local coordinates, which may differ slightly
+   * when the access/egress path is a walk-drive-walk chain.
    * <p>
    * Candidates are expected to already have been filtered for route coverage (see
    * {@link #filterNearbyStops}), so a common route is expected to always exist; if none is found

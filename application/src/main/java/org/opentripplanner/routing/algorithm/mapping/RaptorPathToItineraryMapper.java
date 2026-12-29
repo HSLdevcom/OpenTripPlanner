@@ -33,6 +33,8 @@ import org.opentripplanner.raptor.api.path.PathLeg;
 import org.opentripplanner.raptor.api.path.RaptorPath;
 import org.opentripplanner.raptor.api.path.TransferPathLeg;
 import org.opentripplanner.raptor.api.path.TransitPathLeg;
+import org.opentripplanner.routing.algorithm.raptoradapter.router.street.AccessEgressType;
+import org.opentripplanner.routing.algorithm.raptoradapter.router.street.ViaAccessEgressRouter;
 import org.opentripplanner.routing.algorithm.raptoradapter.transit.DefaultAccessEgress;
 import org.opentripplanner.routing.algorithm.raptoradapter.transit.RaptorTransitData;
 import org.opentripplanner.routing.algorithm.raptoradapter.transit.RoutingAccessEgress;
@@ -45,6 +47,7 @@ import org.opentripplanner.street.api.path.SerializableStreetPath;
 import org.opentripplanner.street.api.path.StreetPath;
 import org.opentripplanner.street.api.request.StreetSearchRequest;
 import org.opentripplanner.street.geometry.GeometryUtils;
+import org.opentripplanner.street.geometry.WgsCoordinate;
 import org.opentripplanner.street.graph.Graph;
 import org.opentripplanner.street.model.StreetMode;
 import org.opentripplanner.street.search.TraverseMode;
@@ -234,7 +237,7 @@ public class RaptorPathToItineraryMapper<T extends TripSchedule> {
       return taxiService.decorateAccessEgressLegs(
         legs,
         siteResolver.findCoordinate(request.from()).orElseThrow(),
-        raptorTransitData.getStopByIndex(accessPathLeg.access().stop()).getCoordinate()
+        taxiEndpoint(accessPathLeg.access(), AccessEgressType.ACCESS)
       );
     }
     return legs;
@@ -416,7 +419,7 @@ public class RaptorPathToItineraryMapper<T extends TripSchedule> {
     if (taxiService != null && request.journey().egress().mode() == StreetMode.TAXI) {
       return taxiService.decorateAccessEgressLegs(
         legs,
-        raptorTransitData.getStopByIndex(egressPathLeg.egress().stop()).getCoordinate(),
+        taxiEndpoint(egressPathLeg.egress(), AccessEgressType.EGRESS),
         siteResolver.findCoordinate(request.to()).orElseThrow()
       );
     }
@@ -579,6 +582,18 @@ public class RaptorPathToItineraryMapper<T extends TripSchedule> {
     return accessEgress
       .findOriginal(DefaultAccessEgress.class)
       .map(DefaultAccessEgress::streetPath);
+  }
+
+  /**
+   * Where the taxi of an access drops off the traveler, or the taxi of an egress picks them up: at
+   * the stop, or if the access/egress visits via locations, at the via location next to the origin
+   * or destination.
+   */
+  private WgsCoordinate taxiEndpoint(RaptorAccessEgress accessEgress, AccessEgressType type) {
+    if (accessEgress.numberOfViaLocationsVisited() > 0) {
+      return ViaAccessEgressRouter.viaNextToOriginOrDestination(request, type).orElseThrow();
+    }
+    return raptorTransitData.getStopByIndex(accessEgress.stop()).getCoordinate();
   }
 
   private TimeAndCost mapAccessEgressPenalty(RaptorAccessEgress accessEgress) {

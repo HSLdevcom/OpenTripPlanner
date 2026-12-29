@@ -2,6 +2,8 @@ package org.opentripplanner.ext.taxi.routing;
 
 import static com.google.common.truth.Truth.assertThat;
 
+import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.locationtech.jts.geom.Coordinate;
@@ -15,8 +17,13 @@ import org.opentripplanner.model.plan.PlanTestConstants;
 import org.opentripplanner.model.plan.TestItineraryBuilder;
 import org.opentripplanner.place.api.NearbyStop;
 import org.opentripplanner.place.api.TestNearbyStopFactory;
+import org.opentripplanner.place.api.ViaNearbyStop;
 import org.opentripplanner.routing.algorithm.raptoradapter.router.street.AccessEgressType;
 import org.opentripplanner.routing.api.request.RouteRequest;
+import org.opentripplanner.routing.api.request.via.ViaLocation;
+import org.opentripplanner.routing.api.request.via.VisitViaLocation;
+import org.opentripplanner.street.api.path.TestVertexArrival;
+import org.opentripplanner.street.api.search.ViaStopArrival;
 import org.opentripplanner.street.geometry.WgsCoordinate;
 import org.opentripplanner.transit.model.TransitTestEnvironment;
 import org.opentripplanner.transit.model.TransitTestEnvironmentBuilder;
@@ -33,6 +40,9 @@ class TaxiRouterAccessEgressTest implements PlanTestConstants {
 
   private static final WgsCoordinate FROM_COORDINATE = new WgsCoordinate(FROM_LAT, FROM_LON);
   private static final WgsCoordinate TO_COORDINATE = new WgsCoordinate(TO_LAT, TO_LON);
+
+  private static final WgsCoordinate COVERED_VIA = new WgsCoordinate(59.905, 10.705);
+  private static final WgsCoordinate UNCOVERED_VIA = new WgsCoordinate(65.0, 20.0);
 
   private static final RouteRequest REQUEST = RouteRequest.of()
     .withFrom(GenericLocation.fromCoordinate(FROM_COORDINATE))
@@ -172,6 +182,57 @@ class TaxiRouterAccessEgressTest implements PlanTestConstants {
     assertThat(result).containsExactly(covered);
   }
 
+  /**
+   * The taxi of an access through via locations only goes to the first via location, so the stop
+   * doesn't need to be covered.
+   */
+  @Test
+  void filterNearbyStopsKeepsViaStopsWhenTheFirstViaSharesARouteWithTheOrigin() {
+    var subject = new TaxiRouter(COVERING_INDEX);
+    var viaStop = viaNearbyStop(UNCOVERED_STOP);
+
+    var result = subject.filterNearbyStops(
+      TEST_ENV.transitService(),
+      List.of(viaStop),
+      AccessEgressType.ACCESS,
+      requestWithVias(COVERED_VIA, UNCOVERED_VIA)
+    );
+
+    assertThat(result).containsExactly(viaStop);
+  }
+
+  @Test
+  void filterNearbyStopsDropsViaStopsWhenTheFirstViaIsNotCovered() {
+    var subject = new TaxiRouter(COVERING_INDEX);
+
+    var result = subject.filterNearbyStops(
+      TEST_ENV.transitService(),
+      List.of(viaNearbyStop(COVERED_STOP)),
+      AccessEgressType.ACCESS,
+      requestWithVias(UNCOVERED_VIA, COVERED_VIA)
+    );
+
+    assertThat(result).isEmpty();
+  }
+
+  /**
+   * The taxi of an egress through via locations only goes from the last via location.
+   */
+  @Test
+  void filterNearbyStopsKeepsViaStopsWhenTheLastViaSharesARouteWithTheDestination() {
+    var subject = new TaxiRouter(COVERING_INDEX);
+    var viaStop = viaNearbyStop(UNCOVERED_STOP);
+
+    var result = subject.filterNearbyStops(
+      TEST_ENV.transitService(),
+      List.of(viaStop),
+      AccessEgressType.EGRESS,
+      requestWithVias(UNCOVERED_VIA, COVERED_VIA)
+    );
+
+    assertThat(result).containsExactly(viaStop);
+  }
+
   @Test
   void decorateAccessEgressLegsReplacesCarLegUsingLogicalCoordinates() {
     // The drive leg's own local coordinates (PLACE_A/PLACE_B) fall outside the route, but the
@@ -215,6 +276,22 @@ class TaxiRouterAccessEgressTest implements PlanTestConstants {
     );
 
     assertThat(result).containsExactly(driveLeg);
+  }
+
+  private static RouteRequest requestWithVias(WgsCoordinate... vias) {
+    return REQUEST.copyOf()
+      .withViaLocations(
+        Arrays.stream(vias)
+          .<ViaLocation>map(via -> new VisitViaLocation(null, Duration.ZERO, List.of(), via))
+          .toList()
+      )
+      .buildRequest();
+  }
+
+  private static ViaNearbyStop viaNearbyStop(RegularStop stop) {
+    return ViaNearbyStop.of(
+      new ViaStopArrival(stop.getId(), TestVertexArrival.ofDriving().build(), 1)
+    );
   }
 
   private static NearbyStop nearbyStop(RegularStop stop) {

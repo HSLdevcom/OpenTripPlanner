@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import org.opentripplanner.framework.application.OTPRequestTimeoutException;
 import org.opentripplanner.place.api.ViaNearbyStop;
 import org.opentripplanner.routing.api.request.RouteRequest;
@@ -12,6 +13,7 @@ import org.opentripplanner.routing.api.request.via.VisitViaLocation;
 import org.opentripplanner.routing.linking.LinkingContext;
 import org.opentripplanner.street.api.search.ViaAccessEgressSearch;
 import org.opentripplanner.street.api.search.ViaAccessEgressSearchRequest;
+import org.opentripplanner.street.geometry.WgsCoordinate;
 import org.opentripplanner.street.model.StreetMode;
 import org.opentripplanner.street.model.edge.ExtensionRequestContext;
 import org.opentripplanner.streetadapter.StreetSearchRequestMapper;
@@ -68,6 +70,24 @@ public class ViaAccessEgressRouter {
       searchRequest.withTo(origin);
     }
     return search.findStops(searchRequest.build()).stream().map(ViaNearbyStop::of).toList();
+  }
+
+  /**
+   * The coordinate of the via location which an access visits first, next to the origin, or which
+   * an egress visits last, next to the destination. A vehicle which can't be kept while visiting a
+   * via location, like a taxi, is only used between it and the origin or the destination.
+   *
+   * @return empty if the access or egress can't visit any via location
+   */
+  public static Optional<WgsCoordinate> viaNextToOriginOrDestination(
+    RouteRequest request,
+    AccessEgressType type
+  ) {
+    var vias = visitableVias(request.listViaLocations(), type);
+    if (vias.isEmpty()) {
+      return Optional.empty();
+    }
+    return (type.isAccess() ? vias.getFirst() : vias.getLast()).coordinate();
   }
 
   /**

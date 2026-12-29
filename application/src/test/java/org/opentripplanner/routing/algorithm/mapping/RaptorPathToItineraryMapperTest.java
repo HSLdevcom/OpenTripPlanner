@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.Month;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -24,12 +25,16 @@ import org.opentripplanner._support.time.ZoneIds;
 import org.opentripplanner.core.model.id.FeedScopedId;
 import org.opentripplanner.ext.flex.FlexAccessEgress;
 import org.opentripplanner.ext.flex.FlexPathDurations;
+import org.opentripplanner.ext.taxi.TaxiService;
 import org.opentripplanner.framework.application.OTPFeature;
+import org.opentripplanner.model.GenericLocation;
 import org.opentripplanner.model.PickDrop;
 import org.opentripplanner.model.StopTime;
+import org.opentripplanner.model.plan.Itinerary;
 import org.opentripplanner.model.plan.Leg;
 import org.opentripplanner.model.plan.leg.ScheduledTransitLeg;
 import org.opentripplanner.model.plan.leg.StreetLeg;
+import org.opentripplanner.place.api.NearbyStop;
 import org.opentripplanner.raptor.api.model.RaptorAccessEgress;
 import org.opentripplanner.raptor.api.path.AccessPathLeg;
 import org.opentripplanner.raptor.api.path.EgressPathLeg;
@@ -47,11 +52,15 @@ import org.opentripplanner.raptorlegacy._data.transit.TestRoute;
 import org.opentripplanner.raptorlegacy._data.transit.TestTransitData;
 import org.opentripplanner.raptorlegacy._data.transit.TestTripPattern;
 import org.opentripplanner.raptorlegacy._data.transit.TestTripSchedule;
+import org.opentripplanner.routing.algorithm.raptoradapter.router.street.AccessEgressType;
 import org.opentripplanner.routing.algorithm.raptoradapter.transit.DefaultAccessEgress;
 import org.opentripplanner.routing.algorithm.raptoradapter.transit.FlexAccessEgressAdapter;
 import org.opentripplanner.routing.algorithm.raptoradapter.transit.RaptorTransitData;
 import org.opentripplanner.routing.algorithm.raptoradapter.transit.cost.DefaultCostCalculator;
 import org.opentripplanner.routing.api.request.RouteRequest;
+import org.opentripplanner.routing.api.request.request.StreetRequest;
+import org.opentripplanner.routing.api.request.via.VisitViaLocation;
+import org.opentripplanner.routing.linking.LinkingContext;
 import org.opentripplanner.routing.via.model.ViaCoordinateTransfer;
 import org.opentripplanner.service.shape.ShapeTestFactory;
 import org.opentripplanner.service.shape.dataimport.ShapeDataImport;
@@ -63,6 +72,7 @@ import org.opentripplanner.street.api.path.TestStreetLeg;
 import org.opentripplanner.street.api.path.TestVertexArrival;
 import org.opentripplanner.street.geometry.WgsCoordinate;
 import org.opentripplanner.street.graph.Graph;
+import org.opentripplanner.street.model.StreetMode;
 import org.opentripplanner.street.service.streetdetails.internal.DefaultStreetDetailsRepository;
 import org.opentripplanner.street.service.streetdetails.internal.DefaultStreetDetailsService;
 import org.opentripplanner.transit.dataimport.TimetableDataImport;
@@ -78,6 +88,7 @@ import org.opentripplanner.transit.model.timetable.booking.RoutingBookingInfo;
 import org.opentripplanner.transit.repository.DefaultTimetableRepository;
 import org.opentripplanner.transit.service.DefaultTransitService;
 import org.opentripplanner.transit.service.TransitRepository;
+import org.opentripplanner.transit.service.TransitService;
 import org.opentripplanner.transit.transfer.regular.FixedRegularTransfers;
 import org.opentripplanner.transit.transfer.regular.NoRegularTransfers;
 import org.opentripplanner.transit.transfer.regular.api.RegularTransfersService;
@@ -394,6 +405,72 @@ public class RaptorPathToItineraryMapperTest {
     assertEquals(3, itinerary.legs().size(), "The wrong number of legs was returned");
   }
 
+  /**
+   * A taxi through via locations only drives between the origin and the first via location of an
+   * access, or between the last via location and the destination of an egress.
+   */
+  @Test
+  void taxiThroughViaLocationsUsesTheViaNextToTheOriginAndTheDestination() {
+    var origin = new WgsCoordinate(59.90, 10.70);
+    var firstVia = new WgsCoordinate(59.91, 10.70);
+    var lastVia = new WgsCoordinate(59.92, 10.70);
+    var destination = new WgsCoordinate(59.93, 10.70);
+    var request = RouteRequest.of()
+      .withFrom(GenericLocation.fromCoordinate(origin))
+      .withTo(GenericLocation.fromCoordinate(destination))
+      .withViaLocations(
+        List.of(
+          new VisitViaLocation("first", Duration.ZERO, List.of(), firstVia),
+          new VisitViaLocation("last", Duration.ZERO, List.of(), lastVia)
+        )
+      )
+      .withJourney(j ->
+        j
+          .withAccess(new StreetRequest(StreetMode.TAXI))
+          .withEgress(new StreetRequest(StreetMode.TAXI))
+      )
+      .buildRequest();
+    var taxiService = new RecordingTaxiService();
+    var mapper = getRaptorPathToItineraryMapper(
+      FixedRegularTransfers.of()
+        .add(S1, S2, SerializableStreetPath.straightLine(0))
+        .snapshot()
+        .forRequest(request),
+      request,
+      taxiService
+    );
+    var arrival = TestVertexArrival.ofDriving().withDurationSeconds(600).build();
+    var egressLeg = new EgressPathLeg<RaptorTripSchedule>(
+      new DefaultAccessEgress(S2.getIndex(), arrival, 1),
+      0,
+      0,
+      0
+    );
+    var transferLeg = new TransferPathLeg<>(
+      S1.getIndex(),
+      0,
+      S2.getIndex(),
+      0,
+      0,
+      0,
+      null,
+      egressLeg
+    );
+    var accessLeg = new AccessPathLeg(
+      new DefaultAccessEgress(S1.getIndex(), arrival, 1),
+      0,
+      0,
+      0,
+      transferLeg
+    );
+
+    mapper.createItinerary(new Path<TestTripSchedule>(0, accessLeg, 0));
+
+    assertThat(taxiService.pickupsAndDropoffs)
+      .containsExactly(List.of(origin, firstVia), List.of(lastVia, destination))
+      .inOrder();
+  }
+
   private RaptorPath<TestTripSchedule> transferAtSameStopPath() {
     var schedule = transferAtSameStopSchedule();
     return new TestPathBuilder(COST_CALCULATOR)
@@ -504,6 +581,14 @@ public class RaptorPathToItineraryMapperTest {
   private RaptorPathToItineraryMapper<TestTripSchedule> getRaptorPathToItineraryMapper(
     RegularTransfersService<SerializableStreetPath> regularTransfers
   ) {
+    return getRaptorPathToItineraryMapper(regularTransfers, RouteRequest.defaultValue(), null);
+  }
+
+  private RaptorPathToItineraryMapper<TestTripSchedule> getRaptorPathToItineraryMapper(
+    RegularTransfersService<SerializableStreetPath> regularTransfers,
+    RouteRequest request,
+    @Nullable TaxiService taxiService
+  ) {
     Instant dateTime = LocalDateTime.of(2022, Month.OCTOBER, 10, 12, 0, 0)
       .atZone(ZoneIds.STOCKHOLM)
       .toInstant();
@@ -522,8 +607,8 @@ public class RaptorPathToItineraryMapperTest {
       getRaptorTransitData(),
       regularTransfers,
       dateTime.atZone(ZoneIds.CET),
-      RouteRequest.defaultValue(),
-      null
+      request,
+      taxiService
     );
   }
 
@@ -580,5 +665,40 @@ public class RaptorPathToItineraryMapperTest {
     data.withRoutes(TestRoute.route("TestRoute_1", 1, 2).withTimetable(timetable));
 
     return data.getRoute(0).getTripSchedule(0);
+  }
+
+  /** Records the pickup and dropoff of each access or egress decorated, and leaves the legs. */
+  private static class RecordingTaxiService implements TaxiService {
+
+    private final List<List<WgsCoordinate>> pickupsAndDropoffs = new ArrayList<>();
+
+    @Override
+    public Collection<NearbyStop> filterNearbyStops(
+      TransitService transitService,
+      Collection<NearbyStop> nearbyStops,
+      AccessEgressType type,
+      RouteRequest request
+    ) {
+      return nearbyStops;
+    }
+
+    @Override
+    public List<Leg> decorateAccessEgressLegs(
+      List<Leg> legs,
+      WgsCoordinate pickup,
+      WgsCoordinate dropoff
+    ) {
+      pickupsAndDropoffs.add(List.of(pickup, dropoff));
+      return legs;
+    }
+
+    @Override
+    public List<Itinerary> routeDirect(
+      TransitService transitService,
+      RouteRequest request,
+      LinkingContext linkingContext
+    ) {
+      return List.of();
+    }
   }
 }

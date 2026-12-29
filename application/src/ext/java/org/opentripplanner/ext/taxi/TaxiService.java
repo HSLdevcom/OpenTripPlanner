@@ -18,7 +18,8 @@ import org.opentripplanner.transit.service.TransitService;
 public interface TaxiService {
   /**
    * Drops access/egress candidates whose logical endpoints (the request origin/destination and the
-   * stop) are not covered by a common taxi provider.
+   * stop) are not covered by a common taxi provider. For an access/egress which visits via
+   * locations, the via location next to the origin/destination is used instead of the stop.
    */
   Collection<NearbyStop> filterNearbyStops(
     TransitService transitService,
@@ -30,8 +31,8 @@ public interface TaxiService {
   /**
    * Decorates the {@link TraverseMode#CAR} leg among an access or egress leg chain with taxi
    * provider information, looking up the provider using the given logical {@code pickup} and
-   * {@code dropoff} coordinates (the request origin/destination and the stop), rather than the
-   * leg's own local coordinates.
+   * {@code dropoff} coordinates (the request origin/destination and the stop, or the via location
+   * next to the origin/destination), rather than the leg's own local coordinates.
    */
   List<Leg> decorateAccessEgressLegs(List<Leg> legs, WgsCoordinate pickup, WgsCoordinate dropoff);
 
