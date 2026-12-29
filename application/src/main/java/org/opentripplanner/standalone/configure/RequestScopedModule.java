@@ -50,6 +50,7 @@ import org.opentripplanner.standalone.config.routerconfig.TransitRoutingConfig;
 import org.opentripplanner.standalone.config.routerconfig.VectorTileConfig;
 import org.opentripplanner.street.api.path.SerializableStreetPath;
 import org.opentripplanner.street.api.search.DirectStreetSearch;
+import org.opentripplanner.street.api.search.ViaAccessEgressSearch;
 import org.opentripplanner.street.graph.Graph;
 import org.opentripplanner.street.service.StreetLimitationParametersService;
 import org.opentripplanner.street.service.streetdetails.StreetDetailsService;
@@ -234,6 +235,7 @@ public class RequestScopedModule {
     Graph graph,
     RaptorServiceFactory<TripSchedule> raptorServiceFactory,
     DirectStreetSearch directStreetSearch,
+    ViaAccessEgressSearch viaAccessEgressSearch,
     StreetDetailsService streetDetailsService,
     FlexTransferService transferService,
     RegularTransferRepositorySnapshot<SerializableStreetPath, RouteRequest> regularTransfers,
@@ -257,6 +259,7 @@ public class RequestScopedModule {
       raptorServiceFactory,
       Metrics.globalRegistry,
       directStreetSearch,
+      viaAccessEgressSearch,
       streetDetailsService,
       transferService,
       regularTransfers,

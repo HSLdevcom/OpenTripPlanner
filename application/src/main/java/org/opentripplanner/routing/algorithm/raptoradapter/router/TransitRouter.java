@@ -43,6 +43,7 @@ import org.opentripplanner.routing.linking.LinkingContext;
 import org.opentripplanner.routing.via.ViaCoordinateTransferFactory;
 import org.opentripplanner.service.shape.ShapeService;
 import org.opentripplanner.street.api.path.SerializableStreetPath;
+import org.opentripplanner.street.api.search.ViaAccessEgressSearch;
 import org.opentripplanner.street.graph.Graph;
 import org.opentripplanner.street.service.streetdetails.StreetDetailsService;
 import org.opentripplanner.transfer.regular.FlexTransferService;
@@ -88,6 +89,8 @@ public class TransitRouter {
   @Nullable
   private final TaxiService taxiService;
 
+  private final ViaAccessEgressSearch viaAccessEgressSearch;
+
   private TransitRouter(
     RouteRequest request,
     TransitService transitService,
@@ -109,7 +112,8 @@ public class TransitRouter {
     DebugTimingAggregator debugTimingAggregator,
     LinkingContext linkingContext,
     @Nullable CarpoolingService carpoolingService,
-    @Nullable TaxiService taxiService
+    @Nullable TaxiService taxiService,
+    ViaAccessEgressSearch viaAccessEgressSearch
   ) {
     this.request = request;
     this.transitService = transitService;
@@ -132,6 +136,7 @@ public class TransitRouter {
     this.linkingContext = linkingContext;
     this.carpoolingService = carpoolingService;
     this.taxiService = taxiService;
+    this.viaAccessEgressSearch = viaAccessEgressSearch;
   }
 
   public static TransitRouterResult route(
@@ -155,7 +160,8 @@ public class TransitRouter {
     DebugTimingAggregator debugTimingAggregator,
     LinkingContext linkingContext,
     @Nullable CarpoolingService carpoolingService,
-    @Nullable TaxiService taxiService
+    @Nullable TaxiService taxiService,
+    ViaAccessEgressSearch viaAccessEgressSearch
   ) {
     if (!request.journey().transit().enabled() || request.cannotReachTransit()) {
       return new TransitRouterResult(List.of(), null);
@@ -182,7 +188,8 @@ public class TransitRouter {
       debugTimingAggregator,
       linkingContext,
       carpoolingService,
-      taxiService
+      taxiService,
+      viaAccessEgressSearch
     );
 
     return transitRouter.route();
@@ -213,7 +220,8 @@ public class TransitRouter {
       linkingContext,
       carpoolingService,
       taxiService,
-      requestTransitDataProvider
+      requestTransitDataProvider,
+      viaAccessEgressSearch
     );
 
     debugTimingAggregator.finishedPatternFiltering();

@@ -261,7 +261,8 @@ class ScheduledDeviatedTripIntegrationTest {
         new DebugTimingAggregator(),
         linkingContext,
         null,
-        null
+        null,
+        TestServerContext.createViaAccessEgressSearch()
       );
 
       return result.getItineraries();

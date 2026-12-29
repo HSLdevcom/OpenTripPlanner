@@ -9,6 +9,7 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.opentripplanner.ext.carpooling.CarpoolingService;
 import org.opentripplanner.ext.dataoverlay.configuration.DataOverlayParameterBindings;
@@ -25,12 +26,14 @@ import org.opentripplanner.routing.algorithm.raptoradapter.router.startonboardac
 import org.opentripplanner.routing.algorithm.raptoradapter.router.street.AccessEgressRouter;
 import org.opentripplanner.routing.algorithm.raptoradapter.router.street.AccessEgressType;
 import org.opentripplanner.routing.algorithm.raptoradapter.router.street.FlexAccessEgressRouter;
+import org.opentripplanner.routing.algorithm.raptoradapter.router.street.ViaAccessEgressRouter;
 import org.opentripplanner.routing.algorithm.raptoradapter.transit.RoutingAccessEgress;
 import org.opentripplanner.routing.algorithm.raptoradapter.transit.mappers.AccessEgressMapper;
 import org.opentripplanner.routing.algorithm.raptoradapter.transit.request.RaptorRoutingRequestTransitData;
 import org.opentripplanner.routing.api.request.RouteRequest;
 import org.opentripplanner.routing.api.request.request.StreetRequest;
 import org.opentripplanner.routing.linking.LinkingContext;
+import org.opentripplanner.street.api.search.ViaAccessEgressSearch;
 import org.opentripplanner.street.graph.Graph;
 import org.opentripplanner.street.model.StreetMode;
 import org.opentripplanner.street.service.streetdetails.StreetDetailsService;
@@ -72,6 +75,7 @@ class AccessEgressFetcher {
 
   private final TripScheduleIndexResolver tripScheduleIndexResolver;
   private final TripLocationResolver tripLocationResolver;
+  private final ViaAccessEgressSearch viaAccessEgressSearch;
 
   /**
    * Creates an {@code AccessEgressFetcher} for a single route request.
@@ -95,7 +99,8 @@ class AccessEgressFetcher {
     LinkingContext linkingContext,
     @Nullable CarpoolingService carpoolingService,
     @Nullable TaxiService taxiService,
-    RaptorRoutingRequestTransitData requestTransitDataProvider
+    RaptorRoutingRequestTransitData requestTransitDataProvider,
+    ViaAccessEgressSearch viaAccessEgressSearch
   ) {
     this.request = request;
     this.transitService = transitService;
@@ -114,6 +119,7 @@ class AccessEgressFetcher {
     this.accessEgressMapper = new AccessEgressMapper(transitServiceResolver);
     this.tripScheduleIndexResolver = new TripScheduleIndexResolver(requestTransitDataProvider);
     this.tripLocationResolver = new TripLocationResolver(transitService);
+    this.viaAccessEgressSearch = viaAccessEgressSearch;
   }
 
   Collection<? extends RoutingAccessEgress> fetchAccess() {
@@ -185,6 +191,17 @@ class AccessEgressFetcher {
       stopCountLimit,
       linkingContext
     );
+    var viaNearbyStops = ViaAccessEgressRouter.findAccessEgresses(
+      viaAccessEgressSearch,
+      accessRequest,
+      mode,
+      dataOverlayContext,
+      type,
+      durationLimit,
+      stopCountLimit,
+      linkingContext
+    );
+    nearbyStops = Stream.concat(nearbyStops.stream(), viaNearbyStops.stream()).toList();
     if (taxiService != null && mode == StreetMode.TAXI) {
       nearbyStops = taxiService.filterNearbyStops(transitService, nearbyStops, type, request);
     }

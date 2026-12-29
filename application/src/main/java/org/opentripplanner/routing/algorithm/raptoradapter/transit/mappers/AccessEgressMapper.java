@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 import org.opentripplanner.ext.flex.FlexAccessEgress;
 import org.opentripplanner.place.api.NearbyStop;
+import org.opentripplanner.place.api.ViaNearbyStop;
 import org.opentripplanner.routing.algorithm.raptoradapter.transit.DefaultAccessEgress;
 import org.opentripplanner.routing.algorithm.raptoradapter.transit.FlexAccessEgressAdapter;
 import org.opentripplanner.routing.algorithm.raptoradapter.transit.RoutingAccessEgress;
@@ -43,6 +44,13 @@ public class AccessEgressMapper {
       return null;
     }
 
+    if (nearbyStop instanceof ViaNearbyStop viaNearbyStop) {
+      return new DefaultAccessEgress(
+        stop.getIndex(),
+        viaNearbyStop.arrival(),
+        viaNearbyStop.numberOfViaLocationsVisited()
+      );
+    }
     return new DefaultAccessEgress(stop.getIndex(), nearbyStop.arrival());
   }
 }

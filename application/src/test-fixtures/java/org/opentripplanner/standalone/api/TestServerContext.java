@@ -44,6 +44,7 @@ import org.opentripplanner.standalone.config.RouterConfig;
 import org.opentripplanner.standalone.config.routerconfig.RaptorEnvironmentFactory;
 import org.opentripplanner.street.api.path.SerializableStreetPath;
 import org.opentripplanner.street.api.search.DirectStreetSearch;
+import org.opentripplanner.street.api.search.ViaAccessEgressSearch;
 import org.opentripplanner.street.graph.Graph;
 import org.opentripplanner.street.internal.DefaultStreetRepository;
 import org.opentripplanner.street.linking.VertexLinker;
@@ -53,6 +54,7 @@ import org.opentripplanner.street.service.streetdetails.StreetDetailsService;
 import org.opentripplanner.street.service.streetdetails.internal.DefaultStreetDetailsRepository;
 import org.opentripplanner.street.service.streetdetails.internal.DefaultStreetDetailsService;
 import org.opentripplanner.streetadapter.configure.DirectStreetSearchModule;
+import org.opentripplanner.streetadapter.configure.ViaAccessEgressSearchModule;
 import org.opentripplanner.transfer.configure.StreetTransferFactory;
 import org.opentripplanner.transfer.dataimport.RegularTransitTransferGenerator;
 import org.opentripplanner.transfer.dataimport.StopsAllowedForModes;
@@ -224,6 +226,7 @@ public class TestServerContext {
       raptorServiceFactory,
       Metrics.globalRegistry,
       createDirectStreetSearch(),
+      createViaAccessEgressSearch(),
       createStreetDetailsService(),
       TransferServiceTestFactory.transferService(transferRepository),
       regularTransfers,
@@ -291,6 +294,13 @@ public class TestServerContext {
 
   public static DirectStreetSearch createDirectStreetSearch() {
     return DirectStreetSearchModule.directStreetSearch(
+      createStreetLimitationParametersService(),
+      createVehicleRentalService()
+    );
+  }
+
+  public static ViaAccessEgressSearch createViaAccessEgressSearch() {
+    return ViaAccessEgressSearchModule.viaAccessEgressSearch(
       createStreetLimitationParametersService(),
       createVehicleRentalService()
     );

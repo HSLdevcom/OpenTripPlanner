@@ -78,6 +78,7 @@ import org.opentripplanner.street.service.streetdetails.StreetDetailsRepository;
 import org.opentripplanner.street.service.streetdetails.configure.StreetDetailsServiceModule;
 import org.opentripplanner.streetadapter.configure.DirectStreetSearchModule;
 import org.opentripplanner.streetadapter.configure.ElevatorEdgeIndexModule;
+import org.opentripplanner.streetadapter.configure.ViaAccessEgressSearchModule;
 import org.opentripplanner.transfer.configure.RegularTransferRepositoryModule;
 import org.opentripplanner.transfer.regular.TransferRepository;
 import org.opentripplanner.transfer.regular.configure.TransferServiceModule;
@@ -117,6 +118,7 @@ import org.opentripplanner.warmup.configure.WarmupModule;
     EmpiricalDelayServiceModule.class,
     DeduplicatorServiceModule.class,
     DirectStreetSearchModule.class,
+    ViaAccessEgressSearchModule.class,
     GeocoderModule.class,
     InteractiveLauncherModule.class,
     StreetDetailsServiceModule.class,

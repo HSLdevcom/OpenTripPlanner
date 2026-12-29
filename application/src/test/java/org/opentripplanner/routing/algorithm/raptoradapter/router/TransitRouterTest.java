@@ -57,6 +57,7 @@ class TransitRouterTest {
       new DebugTimingAggregator(),
       null,
       null,
+      null,
       null
     );
 

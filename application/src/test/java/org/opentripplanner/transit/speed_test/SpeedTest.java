@@ -244,6 +244,7 @@ public class SpeedTest {
       raptorServiceFactory,
       timer.getRegistry(),
       TestServerContext.createDirectStreetSearch(),
+      TestServerContext.createViaAccessEgressSearch(),
       TestServerContext.createStreetDetailsService(),
       TransferServiceTestFactory.transferService(transferRepository),
       regularTransferHandle.repositorySnapshot(transactionScope),

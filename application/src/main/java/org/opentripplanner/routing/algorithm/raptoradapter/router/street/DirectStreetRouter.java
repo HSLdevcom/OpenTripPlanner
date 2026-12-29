@@ -1,7 +1,6 @@
 package org.opentripplanner.routing.algorithm.raptoradapter.router.street;
 
 import java.util.List;
-import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 import org.opentripplanner.ext.dataoverlay.configuration.DataOverlayParameterBindings;
 import org.opentripplanner.ext.dataoverlay.routing.DataOverlayContext;
@@ -13,11 +12,11 @@ import org.opentripplanner.routing.api.request.via.VisitViaLocation;
 import org.opentripplanner.routing.linking.LinkingContext;
 import org.opentripplanner.street.api.search.DirectStreetSearch;
 import org.opentripplanner.street.api.search.DirectStreetSearchRequest;
-import org.opentripplanner.street.api.search.StreetVia;
 import org.opentripplanner.street.graph.Graph;
 import org.opentripplanner.street.model.StreetMode;
 import org.opentripplanner.street.service.streetdetails.StreetDetailsService;
 import org.opentripplanner.streetadapter.StreetSearchRequestMapper;
+import org.opentripplanner.streetadapter.StreetViaMapper;
 import org.opentripplanner.transit.service.TransitService;
 import org.opentripplanner.transit.service.TransitServiceResolver;
 
@@ -56,7 +55,7 @@ public class DirectStreetRouter {
     var searchRequest = DirectStreetSearchRequest.of()
       .withRequest(streetRequest)
       .withFrom(linkingContext.findVertices(request.from()))
-      .withVias(mapVias(request, linkingContext))
+      .withVias(StreetViaMapper.map(request.listVisitViaLocations(), linkingContext))
       .withTo(linkingContext.findVertices(request.to()))
       .withMaxDuration(request.preferences().street().maxDirectDuration().valueOf(mode))
       .build();
@@ -86,18 +85,5 @@ public class DirectStreetRouter {
       .listViaLocations()
       .stream()
       .allMatch(via -> via instanceof VisitViaLocation visit && visit.coordinate().isPresent());
-  }
-
-  private static List<StreetVia> mapVias(RouteRequest request, LinkingContext linkingContext) {
-    return request
-      .listVisitViaLocations()
-      .stream()
-      .map(via ->
-        new StreetVia(
-          linkingContext.findVertices(Objects.requireNonNull(via.coordinateLocation())),
-          via.minimumWaitTime()
-        )
-      )
-      .toList();
   }
 }

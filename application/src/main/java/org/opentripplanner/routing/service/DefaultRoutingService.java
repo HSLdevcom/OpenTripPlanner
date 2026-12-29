@@ -34,6 +34,7 @@ import org.opentripplanner.routing.via.ViaCoordinateTransferFactory;
 import org.opentripplanner.service.shape.ShapeService;
 import org.opentripplanner.street.api.path.SerializableStreetPath;
 import org.opentripplanner.street.api.search.DirectStreetSearch;
+import org.opentripplanner.street.api.search.ViaAccessEgressSearch;
 import org.opentripplanner.street.graph.Graph;
 import org.opentripplanner.street.service.streetdetails.StreetDetailsService;
 import org.opentripplanner.transfer.regular.FlexTransferService;
@@ -59,6 +60,7 @@ public class DefaultRoutingService implements RoutingService {
   private final RaptorServiceFactory<TripSchedule> raptorServiceFactory;
   private final MeterRegistry meterRegistry;
   private final DirectStreetSearch directStreetSearch;
+  private final ViaAccessEgressSearch viaAccessEgressSearch;
   private final StreetDetailsService streetDetailsService;
   private final FlexTransferService transferService;
   private final RegularTransferRepositorySnapshot<
@@ -104,6 +106,7 @@ public class DefaultRoutingService implements RoutingService {
     RaptorServiceFactory<TripSchedule> raptorServiceFactory,
     MeterRegistry meterRegistry,
     DirectStreetSearch directStreetSearch,
+    ViaAccessEgressSearch viaAccessEgressSearch,
     StreetDetailsService streetDetailsService,
     FlexTransferService transferService,
     RegularTransferRepositorySnapshot<SerializableStreetPath, RouteRequest> regularTransfers,
@@ -129,6 +132,7 @@ public class DefaultRoutingService implements RoutingService {
     this.raptorServiceFactory = raptorServiceFactory;
     this.meterRegistry = meterRegistry;
     this.directStreetSearch = directStreetSearch;
+    this.viaAccessEgressSearch = viaAccessEgressSearch;
     this.streetDetailsService = streetDetailsService;
     this.transferService = transferService;
     this.regularTransfers = regularTransfers;
@@ -186,6 +190,7 @@ public class DefaultRoutingService implements RoutingService {
       raptorServiceFactory,
       meterRegistry,
       directStreetSearch,
+      viaAccessEgressSearch,
       streetDetailsService,
       transferService,
       regularTransfers,
