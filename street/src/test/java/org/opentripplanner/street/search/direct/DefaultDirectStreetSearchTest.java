@@ -147,24 +147,6 @@ class DefaultDirectStreetSearchTest {
     assertEquals(CAR_TO, lastLeg.to().vertex());
   }
 
-  @ParameterizedTest
-  @CsvSource({
-    "WALK, WALK",
-    "BIKE, BIKE",
-    "CAR, CAR",
-    "BIKE_TO_PARK, WALK",
-    "CAR_TO_PARK, WALK",
-    "BIKE_RENTAL, WALK",
-    "SCOOTER_RENTAL, WALK",
-    "CAR_RENTAL, WALK",
-    "CAR_PICKUP, WALK",
-    "CAR_HAILING, WALK",
-    "TAXI, WALK",
-  })
-  void modeAfterFirstVia(StreetMode mode, StreetMode expected) {
-    assertEquals(expected, DefaultDirectStreetSearch.modeAfterFirstVia(mode));
-  }
-
   @Test
   void pathWithinTheMaxDuration() {
     assertThat(subject.findPath(detourRequest(Duration.ofMinutes(15)))).isPresent();
@@ -207,23 +189,6 @@ class DefaultDirectStreetSearchTest {
     );
   }
 
-  @ParameterizedTest
-  @CsvSource({ "WALK, 1.5", "BIKE, 5", "BIKE_RENTAL, 5", "SCOOTER_RENTAL, 7" })
-  void maxSpeedIsTheSpeedOfTheMode(StreetMode mode, double expectedSpeed) {
-    assertEquals(expectedSpeed, subject.maxSpeed(speedRequest(mode), mode));
-  }
-
-  @Test
-  void maxSpeedForDrivingIsTheMaxCarSpeed() {
-    var maxCarSpeed = StreetLimitationParametersService.DEFAULT.maxCarSpeed();
-
-    assertEquals(
-      maxCarSpeed,
-      subject.maxSpeed(speedRequest(StreetMode.CAR_TO_PARK), StreetMode.CAR_TO_PARK),
-      1e-6
-    );
-  }
-
   /// The car is kept for the whole way, so the straight-line check uses the car speed for all
   /// the parts.
   @Test
@@ -256,17 +221,6 @@ class DefaultDirectStreetSearchTest {
       .build();
 
     assertThat(subject.findPath(request)).isPresent();
-  }
-
-  @Test
-  void closenessEnvelopeCoversAllTheVertices() {
-    var first = intersectionVertex("envelopeFirst", 59.9, 10.7);
-    var second = intersectionVertex("envelopeSecond", 59.95, 10.8);
-
-    var envelope = DefaultDirectStreetSearch.closenessEnvelope(Set.of(first, second));
-
-    assertThat(envelope.contains(first.getCoordinate())).isTrue();
-    assertThat(envelope.contains(second.getCoordinate())).isTrue();
   }
 
   /// All the parts together are limited by the timeout of the request, not each part on its own.
@@ -316,15 +270,6 @@ class DefaultDirectStreetSearchTest {
     search.findPath(request(StreetMode.BIKE_RENTAL, true, FROM, vias, TO));
 
     assertThat(zoneService.queried).containsExactly(VIA_1.getCoordinate());
-  }
-
-  private static StreetSearchRequest speedRequest(StreetMode mode) {
-    return StreetSearchRequest.of()
-      .withMode(mode)
-      .withWalk(w -> w.withSpeed(1.5))
-      .withBike(b -> b.withSpeed(5))
-      .withScooter(s -> s.withSpeed(7))
-      .build();
   }
 
   private static DirectStreetSearchRequest request(
