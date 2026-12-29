@@ -26,14 +26,24 @@ public class DefaultAccessEgress implements RoutingAccessEgress {
   private final TimeAndCost penalty;
 
   private final VertexArrival arrival;
+  private final int numberOfViaLocationsVisited;
 
   public DefaultAccessEgress(int stop, VertexArrival arrival) {
+    this(stop, arrival, 0);
+  }
+
+  /**
+   * Create an access/egress which visits via locations on the way between the origin and the stop,
+   * or between the stop and the destination.
+   */
+  public DefaultAccessEgress(int stop, VertexArrival arrival, int numberOfViaLocationsVisited) {
     this(
       stop,
       (int) arrival.duration().toSeconds(),
       CostLimit.toRaptorCost(arrival.generalizedCost().toCentiSeconds() / 100.0),
       TimeAndCost.ZERO,
-      arrival
+      arrival,
+      numberOfViaLocationsVisited
     );
   }
 
@@ -48,12 +58,24 @@ public class DefaultAccessEgress implements RoutingAccessEgress {
     TimeAndCost penalty,
     VertexArrival arrival
   ) {
+    this(stop, durationInSeconds, generalizedCost, penalty, arrival, 0);
+  }
+
+  private DefaultAccessEgress(
+    int stop,
+    int durationInSeconds,
+    int generalizedCost,
+    TimeAndCost penalty,
+    VertexArrival arrival,
+    int numberOfViaLocationsVisited
+  ) {
     this.stop = stop;
     this.durationInSeconds = durationInSeconds;
     this.generalizedCost = generalizedCost;
     this.timePenalty = penalty.isZero() ? RaptorConstants.TIME_NOT_SET : penalty.timeInSeconds();
     this.penalty = penalty;
     this.arrival = Objects.requireNonNull(arrival);
+    this.numberOfViaLocationsVisited = numberOfViaLocationsVisited;
   }
 
   /**
@@ -61,7 +83,7 @@ public class DefaultAccessEgress implements RoutingAccessEgress {
    * cost are derived from the street search again, so any penalty of {@code other} is dropped.
    */
   protected DefaultAccessEgress(DefaultAccessEgress other) {
-    this(other.stop, other.arrival);
+    this(other.stop, other.arrival, other.numberOfViaLocationsVisited);
   }
 
   protected DefaultAccessEgress(DefaultAccessEgress other, TimeAndCost penalty) {
@@ -73,7 +95,8 @@ public class DefaultAccessEgress implements RoutingAccessEgress {
       other.durationInSeconds(),
       other.c1() + penalty.cost().toCentiSeconds(),
       penalty,
-      other.arrival
+      other.arrival,
+      other.numberOfViaLocationsVisited
     );
     if (other.penalty() != TimeAndCost.ZERO) {
       throw new IllegalStateException("Can not add penalty twice...");
@@ -103,6 +126,11 @@ public class DefaultAccessEgress implements RoutingAccessEgress {
   @Override
   public int travelDurationInSeconds() {
     return durationInSeconds() - (int) arrival.waitingDuration().toSeconds();
+  }
+
+  @Override
+  public int numberOfViaLocationsVisited() {
+    return numberOfViaLocationsVisited;
   }
 
   @Override
@@ -175,13 +203,20 @@ public class DefaultAccessEgress implements RoutingAccessEgress {
       stop() == that.stop() &&
       durationInSeconds() == that.durationInSeconds() &&
       c1() == that.c1() &&
+      numberOfViaLocationsVisited() == that.numberOfViaLocationsVisited() &&
       penalty().equals(that.penalty())
     );
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(stop, durationInSeconds, generalizedCost, penalty);
+    return Objects.hash(
+      stop,
+      durationInSeconds,
+      generalizedCost,
+      numberOfViaLocationsVisited,
+      penalty
+    );
   }
 
   /**

@@ -2,6 +2,7 @@ package org.opentripplanner.routing.algorithm.raptoradapter.transit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -59,6 +60,24 @@ class DefaultAccessEgressTest {
     int expected = COST.toCentiSeconds();
     assertEquals(expected, subject.c1());
     assertEquals(expected + COST_PENALTY.toCentiSeconds(), subjectWithPenalty.c1());
+  }
+
+  @Test
+  void numberOfViaLocationsVisitedIsKeptWithThePenalty() {
+    var subject = new DefaultAccessEgress(STOP, ARRIVAL, 2);
+
+    assertEquals(0, this.subject.numberOfViaLocationsVisited());
+    assertEquals(2, subject.numberOfViaLocationsVisited());
+    assertEquals(2, subject.withPenalty(PENALTY).numberOfViaLocationsVisited());
+  }
+
+  /**
+   * Access/egress visiting a different number of via locations is used in different segments of a
+   * via search, so it must not be mistaken for the same.
+   */
+  @Test
+  void accessEgressVisitingAnotherNumberOfViaLocationsIsNotEqual() {
+    assertNotEquals(subject, new DefaultAccessEgress(STOP, ARRIVAL, 1));
   }
 
   @Test
